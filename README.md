@@ -126,10 +126,6 @@ We want to be honest about the limits:
 - The default key here is a stand-in, not the real published one. There are no
   real secrets in this repo.
 
-## Authors
-
-Khiter Sara Nadjet, Fadla Rekia, Adjeneg Nour Elhouda.
-
 ## License
 
 MIT, see [LICENSE](LICENSE).
