@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zigbee Smart House - Security Dashboard</title>
+<style>
+  :root{--bg:#f4f3ef;--card:#fff;--ink:#1f1e1c;--mut:#6b6a65;--line:#e2e0d8;--ok:#1d9e75;--okb:#e1f5ee;--warn:#ba7517;--warnb:#faeeda;--bad:#c0392b;--badb:#fcebeb;--acc:#534ab7;--accb:#eeedfe;--mono:ui-monospace,Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{display:flex;align-items:center;gap:14px;padding:14px 22px;background:#1f1e1c;color:#fff}
+  header h1{font-size:19px;font-weight:600;margin:0;flex:1}
+  header small{color:#b4b2a9;font-weight:400}
+  button{font:inherit;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;background:var(--acc);color:#fff}
+  button.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  button:disabled{opacity:.45;cursor:default}
+  .dot{width:10px;height:10px;border-radius:50%;background:#888;display:inline-block}
+  .dot.on{background:#3ddc97}
+  main{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:16px 22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+  .card h2{font-size:14px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .full{grid-column:1/-1}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .tile{border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+  .tile .v{font-size:26px;font-weight:600;margin-top:4px}
+  .tile .l{font-size:12px;color:var(--mut)}
+  .bulb{width:46px;height:46px;border-radius:50%;margin:2px auto 0;background:#ddd;transition:.3s}
+  .bulb.on{background:#ffd34d;box-shadow:0 0 22px #ffcf33}
+  .alarm{background:var(--badb)!important;border-color:var(--bad)!important;animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.55}}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  .chip{font-size:12px;padding:3px 9px;border-radius:20px;background:#eee}
+  .chip.ok{background:var(--okb);color:#085041}.chip.warn{background:var(--warnb);color:#633806}.chip.bad{background:var(--badb);color:#791f1f}
+  svg text{font-family:inherit}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;color:var(--mut);font-weight:500;border-bottom:1px solid var(--line);padding:4px 6px}
+  td{border-bottom:1px solid #f0efe9;padding:5px 6px;vertical-align:top}
+  td.hex{font-family:var(--mono);font-size:11.5px;word-break:break-all;max-width:330px}
+  .h{color:#9a988f}.c{color:var(--acc)}.m{color:#b23a2b;font-weight:600}
+  .st{font-size:11px;padding:2px 7px;border-radius:10px;white-space:nowrap}
+  .st.ok{background:var(--okb);color:#085041}.st.replay,.st.mic{background:var(--badb);color:#791f1f}
+  tr.badrow{background:#fff6f5}
+  .log{max-height:330px;overflow:auto;font-size:13px}
+  .ev{padding:6px 8px;border-left:3px solid #ccc;margin-bottom:5px;border-radius:0 6px 6px 0;background:#faf9f6}
+  .ev.ok{border-color:var(--ok);background:var(--okb)}.ev.warn,.ev.refused{border-color:var(--warn);background:var(--warnb)}
+  .ev.attack,.ev.alarm{border-color:var(--bad);background:var(--badb);font-weight:600}
+  .ev .t{color:var(--mut);font-size:11px;margin-right:6px;font-weight:400}
+  .term{background:#111;color:#7CFC9A;font-family:var(--mono);font-size:13px;border-radius:10px;padding:12px;height:210px;overflow:auto}
+  .term .x{color:#ff6b6b;font-weight:700}.term .k{color:#ffd34d;font-weight:700}
+  .hint{color:var(--mut);font-size:13px}
+  .scroll{max-height:330px;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <h1>Zigbee Smart House <small> -  security dashboard (AES-128 CCM*, install codes, frame counters)</small></h1>
+  <button id="connect">Connect to HUB</button>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Network</h2>
+    <svg viewBox="0 0 560 250" width="100%">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="#888" stroke-width="1.5"/></marker></defs>
+      <line id="link" x1="150" y1="110" x2="410" y2="110" stroke="#bbb" stroke-width="3"/>
+      <line id="spyl" x1="280" y1="215" x2="280" y2="118" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="5 5" opacity=".6"/>
+      <circle id="pkt" r="7" cx="150" cy="110" fill="#534ab7" opacity="0"/>
+      <g><rect x="40" y="70" width="120" height="80" rx="12" fill="#eeedfe" stroke="#534ab7"/>
+        <text x="100" y="102" text-anchor="middle" font-weight="600" font-size="15">HUB</text>
+        <text x="100" y="122" text-anchor="middle" font-size="11" fill="#555">Coordinator + TC</text>
+        <text x="100" y="138" text-anchor="middle" font-size="11" fill="#555">0x0000</text></g>
+      <g><rect id="livbox" x="400" y="70" width="130" height="80" rx="12" fill="#f1efe8" stroke="#888"/>
+        <text x="465" y="102" text-anchor="middle" font-weight="600" font-size="15">LIVING</text>
+        <text x="465" y="122" text-anchor="middle" font-size="11" fill="#555">End device</text>
+        <text id="livst" x="465" y="138" text-anchor="middle" font-size="11" fill="#555">not joined</text></g>
+      <g><rect x="195" y="200" width="170" height="44" rx="10" fill="#fcebeb" stroke="#c0392b"/>
+        <text x="280" y="220" text-anchor="middle" font-weight="600" font-size="13" fill="#791f1f">ATTACKER</text>
+        <text id="spyst" x="280" y="236" text-anchor="middle" font-size="11" fill="#791f1f">attacker: no key</text></g>
+      <text id="keyl" x="280" y="96" text-anchor="middle" font-size="12" fill="#555">network key:  - </text>
+      <text x="280" y="20" text-anchor="middle" font-size="12" fill="#888">PAN 0xBEEF · channel 1 · ESP-NOW playing the 802.15.4 radio</text>
+    </svg>
+    <div class="row">
+      <span class="chip" id="joinChip">join: closed</span>
+      <span class="chip" id="secChip">security:  - </span>
+      <span class="chip" id="hwChip">hardware:  - </span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>House</h2>
+    <div class="tiles">
+      <div class="tile"><div class="l">Lamp</div><div class="bulb" id="bulb"></div><div class="l" id="lampt"> - </div></div>
+      <div class="tile"><div class="l">Temperature</div><div class="v" id="temp">--</div><div class="l">°C (DHT11)</div></div>
+      <div class="tile"><div class="l">Humidity</div><div class="v" id="hum">--</div><div class="l">%</div></div>
+      <div class="tile" id="wtile"><div class="l">Water</div><div class="v" id="water">--</div><div class="l" id="wtxt">sensor 0-4095</div></div>
+    </div>
+    <div class="row">
+      <button id="bLamp" disabled>Toggle lamp</button>
+      <button id="bJoin" class="sec" disabled>Open joining 60 s</button>
+      <button id="bDoor" class="sec" disabled>Reset door key</button>
+      <span class="chip" id="door">door:  - </span>
+    </div>
+    <p class="hint" id="hint">1) Plug the HUB into this laptop · 2) close the Arduino Serial Monitor · 3) click "Connect to HUB".</p>
+  </section>
+
+  <section class="card">
+    <h2>Frames on the air (as captured)</h2>
+    <div class="scroll">
+    <table><thead><tr><th>time</th><th>flow</th><th>type / key</th><th>ctr</th><th>bytes on the air <span class="h">header</span> <span class="c">ciphertext</span> <span class="m">MIC</span></th><th>meaning</th><th></th></tr></thead>
+    <tbody id="frames"></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Security events</h2>
+    <div class="log" id="log"></div>
+  </section>
+
+  <section class="card full">
+    <h2>Attacker's laptop (sniffer: knows only the captured frames + the public default key)</h2>
+    <div class="row" style="margin:0 0 10px"><button id="aP" class="sec" disabled>Attack 1: Replay</button><button id="aT" class="sec" disabled>Attack 2: Tamper</button><button id="aG" class="sec" disabled>Attack 3: Rogue join</button><span class="hint">Tip: press the lamp button once first, so there is a command to capture.</span></div>
+    <div class="term" id="term"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const TYPES = {1:'JOIN REQ',2:'TRANSPORT KEY',3:'ANNOUNCE',4:'DATA'};
+const KEYS = {0:'no key',1:'link key',2:'network key'};
+let port, writer, connected = false, hw = 'radio ok';
+const now = () => new Date().toLocaleTimeString();
+
+$('connect').onclick = async () => {
+  if (!('serial' in navigator)) { alert('Use Google Chrome (Web Serial).'); return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+  } catch (e) { alert('Could not open the port: ' + e.message + '\nClose the Arduino Serial Monitor and try again.'); return; }
+  connected = true; $('dot').classList.add('on'); $('connect').textContent = 'Connected';
+  ['bLamp','bJoin','bDoor','aP','aT','aG'].forEach(b => $(b).disabled = false);
+  $('hint').textContent = 'Connected. Press EN on the HUB to restart it if nothing appears.';
+  writer = port.writable.getWriter();
+  readLoop();
+};
+async function send(c) { if (writer) await writer.write(new TextEncoder().encode(c)); }
+$('bLamp').onclick = () => send('L');
+$('bJoin').onclick = () => send('J');
+$('bDoor').onclick = () => send('R');
+$('aP').onclick = () => send('P');
+$('aT').onclick = () => send('T');
+$('aG').onclick = () => send('G');
+
+async function readLoop() {
+  const dec = new TextDecoderStream();
+  port.readable.pipeTo(dec.writable).catch(() => {});
+  const reader = dec.readable.getReader();
+  let buf = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (line.startsWith('@')) { try { handle(JSON.parse(line.slice(1))); } catch (e) { console.warn(line); } }
+      }
+    }
+  } catch (e) { console.error(e); }
+  connected = false; $('dot').classList.remove('on'); $('connect').textContent = 'Reconnect';
+}
+
+function logEv(kind, msg) {
+  const d = document.createElement('div');
+  d.className = 'ev ' + kind;
+  d.innerHTML = '<span class="t">' + now() + '</span>' + esc(msg);
+  $('log').prepend(d);
+  while ($('log').children.length > 60) $('log').lastChild.remove();
+}
+function term(msg) {
+  const d = document.createElement('div');
+  let cls = /STOLEN|READ /.test(msg) ? 'k' : /ATTACK/.test(msg) ? 'x' : '';
+  d.innerHTML = '<span style="color:#888">' + now() + ' $</span> ' + (cls ? '<span class="' + cls + '">' + esc(msg) + '</span>' : esc(msg));
+  $('term').appendChild(d); $('term').scrollTop = 1e9;
+  if (/STOLEN/.test(msg)) { $('spyst').textContent = 'HAS THE NETWORK KEY'; $('spyl').setAttribute('opacity', '1'); $('spyl').setAttribute('stroke-width', '3'); }
+  if (/cannot read/.test(msg)) { $('spyst').textContent = 'attacker: no key'; $('spyl').setAttribute('opacity', '.6'); $('spyl').setAttribute('stroke-width', '1.5'); }
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+function animate(dir, bad) {
+  const p = $('pkt'); const from = dir === 'tx' ? 150 : 410, to = dir === 'tx' ? 410 : 150;
+  p.setAttribute('fill', bad ? '#c0392b' : '#534ab7');
+  p.animate([{ cx: from, opacity: 1 }, { cx: to, opacity: 1 }], { duration: 650, easing: 'ease-in-out' })
+   .onfinish = () => p.setAttribute('opacity', 0);
+  p.setAttribute('opacity', 1);
+}
+
+function frameRow(j) {
+  const tr = document.createElement('tr');
+  if (j.st !== 'ok') tr.className = 'badrow';
+  const hx = j.hex || ''; const H = 38;
+  let bytes;
+  if (j.key === 0) bytes = '<span class="h">' + hx.slice(0, H) + '</span>' + hx.slice(H);
+  else bytes = '<span class="h">' + hx.slice(0, H) + '</span><span class="c">' + hx.slice(H, hx.length - 8) + '</span><span class="m">' + hx.slice(-8) + '</span>';
+  const flow = j.dir === 'tx' ? 'HUB → ' + (j.dst === '0x796F' ? 'LIVING' : j.dst) : (j.src === '0x796F' ? 'LIVING' : j.src) + ' → HUB';
+  const stTxt = { ok: 'OK', replay: 'REPLAY', mic: 'BAD MIC' }[j.st] || j.st;
+  tr.innerHTML = '<td>' + now() + '</td><td>' + flow + '</td><td>' + (TYPES[j.type] || j.type) + '<br><span class="h">' + KEYS[j.key] + '</span></td><td>' + j.ctr +
+    '</td><td class="hex">' + bytes + '</td><td>' + esc(j.plain) + '</td><td><span class="st ' + j.st + '">' + stTxt + '</span></td>';
+  $('frames').prepend(tr);
+  while ($('frames').children.length > 40) $('frames').lastChild.remove();
+  animate(j.dir, j.st !== 'ok');
+}
+
+function handle(j) {
+  switch (j.t) {
+    case 'frame': frameRow(j); break;
+    case 'spy': term(j.msg); break;
+    case 'door': $('door').textContent = 'door: ' + (j.ok ? 'GRANTED' : 'DENIED') + ' (' + j.uid + ')'; $('door').className = 'chip ' + (j.ok ? 'ok' : 'bad');
+                 logEv(j.ok ? 'ok' : 'warn', 'RFID ' + j.uid + (j.ok ? ' → access granted' : ' → access denied')); break;
+    case 'boot': hw = 'radio ' + (j.radio ? 'ok' : 'FAIL') + ' · LCD ' + (j.lcd ? 'ok' : ' - '); $('hwChip').textContent = hw + ' · RFID ' + (j.rfid ? 'ok' : ' - ');
+                 logEv('info', 'HUB booted (' + j.mac + ')'); $('frames').innerHTML = ''; break;
+    case 'state': state(j); break;
+    default: logEv(j.t, j.msg);
+  }
+}
+
+function state(s) {
+  if (s.rfid !== undefined) { $('hwChip').textContent = hw + ' · RFID ' + (s.rfid ? 'ok' : 'LOST'); $('hwChip').className = 'chip ' + (s.rfid ? '' : 'bad'); }
+  $('bulb').classList.toggle('on', !!s.lamp); $('lampt').textContent = s.lamp ? 'ON' : 'OFF';
+  $('temp').textContent = s.temp === -127 ? '--' : s.temp; $('hum').textContent = s.temp === -127 ? '--' : s.hum;
+  $('water').textContent = s.water; $('wtile').classList.toggle('alarm', !!s.alarm); $('wtxt').textContent = s.alarm ? 'WATER DETECTED!' : 'sensor 0-4095';
+  $('livst').textContent = s.joined ? '0x796F · joined' : 'not joined';
+  $('livbox').setAttribute('fill', s.joined ? (s.legacy ? '#faeeda' : '#e1f5ee') : '#f1efe8');
+  $('livbox').setAttribute('stroke', s.joined ? (s.legacy ? '#ba7517' : '#1d9e75') : '#888');
+  $('link').setAttribute('stroke', s.joined ? (s.legacy ? '#ba7517' : '#1d9e75') : '#bbb');
+  $('keyl').textContent = 'network key #' + s.keyseq + ': ' + s.key + '...';
+  $('joinChip').textContent = s.permit > 0 ? 'join: OPEN ' + s.permit + ' s' : 'join: closed';
+  $('joinChip').className = 'chip ' + (s.permit > 0 ? 'warn' : '');
+  $('secChip').textContent = !s.joined ? 'security:  - ' : s.legacy ? 'security: LEGACY default key' : 'security: install code';
+  $('secChip').className = 'chip ' + (!s.joined ? '' : s.legacy ? 'bad' : 'ok');
+}
+</script>
+</body>
+</html>
